@@ -1,29 +1,34 @@
 import math
 from helper import data
+from decimal import Decimal
+
 class PositionErrorDistribution:
     """Grouped frequency distribution of data."""
 
     def __init__(self,data):
-            self.data = data
-            self.max_value= max(data)
-            self.min_value= min(data)
-            self.number_bins = math.ceil(math.log2(len(data)))
-            self.class_width = math.ceil(((self.max_value - self.min_value) / self.number_bins) * 100) / 100
+            self.data = [Decimal(str(x)) for x in data]
+            self.max_value= max(self.data)
+            self.min_value= min(self.data)
+            self.number_bins = self.calculate_k()
+            self.range = self.max_value - self.min_value
+            self.u = self.calculate_u()
+            self.class_width = self.calculate_i()
             self.frequency_map ={}
+            self.boundaries = []
             self.generate_frequency_map()
 
     def generate_frequency_map(self)->None: 
         for i in range(self.number_bins):
-            lower_class_limit = round(i * self.class_width + self.min_value,2)
-            upper_class_limit = round(lower_class_limit + self.class_width,2)
-            if i == self.number_bins - 1:
-                freq = sum(1 for v in self.data if lower_class_limit <= v <= upper_class_limit)
-            else:
-                freq = sum(1 for v in self.data if lower_class_limit <= v < upper_class_limit)
+            lower_class_limit = i * self.class_width + self.min_value
+            lower_class_boundary = lower_class_limit - self.u/2
+            upper_class_limit = lower_class_limit + self.class_width-self.u
+            upper_class_boundary = upper_class_limit + self.u/2
+            freq = sum(1 for v in self.data if lower_class_limit <= v <= upper_class_limit)
             self.frequency_map[(lower_class_limit, upper_class_limit)] = freq
+            self.boundaries.append((lower_class_boundary,upper_class_boundary))
 
     def freq_poly(self)->list:
-        mid_points = [(lower + upper) / 2 for lower, upper in self.frequency_map]
+        mid_points = [(lower + upper) / 2 for lower, upper in self.boundaries]
         step = getattr(self, "class_width", mid_points[1] - mid_points[0] if len(mid_points) > 1 else 0.1)
         mid_points.insert(0,mid_points[0]-step)
         mid_points.append(mid_points[-1]+step)
@@ -34,7 +39,7 @@ class PositionErrorDistribution:
         return mid_points,frequencies
 
     def less_than_cumulative_frequency_curve_data(self,table: bool) ->tuple:
-        imaginary_class_upper_limit = next(iter(self.frequency_map))[0]
+        imaginary_class_upper_limit = self.boundaries[0][0]
         if table:
             return imaginary_class_upper_limit
         
@@ -44,11 +49,10 @@ class PositionErrorDistribution:
 
         c_f =0
         for interval,frequency in self.frequency_map.items():
-            lower,upper = interval
             c_f+=frequency
             cumulutive_frequency.append(c_f)
+        for lower,upper in self.boundaries:
             upper_class_limits.append(upper)
-
         return upper_class_limits,cumulutive_frequency
 
     def quartiles(self):
@@ -57,6 +61,29 @@ class PositionErrorDistribution:
         median_pos = N / 2
         q3_pos = 3 * N / 4
         return q1_pos,median_pos,q3_pos
+
+    def calculate_u(self):
+        max_dec = 0
+
+        for value in self.data:
+            s = format(value.normalize(), 'f')
+            if '.' in s:
+                max_dec = max(max_dec, len(s.split('.')[1]))
+        u = Decimal(10) ** (-max_dec)
+        return u
+
+    def calculate_k(self):
+        n=len(self.data)
+        k = math.ceil(math.log2(n + 1))
+        while 2**k <= n:
+            k += 1
+        return k
+    def calculate_i(self):
+        # Step 4: width i (round UP to nearest u)
+        raw = self.range / self.number_bins
+        i = (raw / self.u).to_integral_value(rounding='ROUND_CEILING') * self.u
+        return i
+
 
     def __str__(self) -> str:
         if not self.frequency_map:

@@ -7,6 +7,8 @@ data = [
     0.64, 0.66, 0.68, 0.71, 0.74, 0.78, 0.82, 0.88, 0.95, 1.10
 ]
 
+
+
 def get_tally(frequency):
     groups = frequency // 5
     remainder = frequency % 5

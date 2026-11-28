@@ -130,19 +130,15 @@ class Plots:
             weight="bold",
         )
 
-    def show_position_histogram(self,ax: Axes,frequency_map: dict) ->None:
-        if not frequency_map:
-            ax.text(0.5, 0.5, "No frequency data available", ha="center", va="center")
+    def show_position_histogram(self,ax: Axes,class_boundaries: list) ->None:
+        if not class_boundaries:
+            ax.text(0.5, 0.5, "No boundaries data available", ha="center", va="center")
             return
-        bins = [key[0] for key in frequency_map]
-        
-        last_key = next(reversed(frequency_map))
-        bins.append(last_key[1])
-
+        bins  = [float(b[0]) for b in class_boundaries] + [float(class_boundaries[-1][1])]
         ax.hist(self.data,bins=bins,color='#3B82F6',edgecolor="#1E293B", linewidth=1.2)
 
         ax.set_xticks(bins)
-        ax.set_xlabel("Absolute Position Error")
+        ax.set_xlabel("Absolute Position Error (mm)")
         ax.set_ylabel("Frequency")
         ax.set_title("Absolute Position Errors Histogram",fontsize=15,fontweight="bold",color="#264653",pad=12)
         ax.grid(axis="y", linestyle="--", alpha=0.5)
@@ -173,7 +169,7 @@ class Plots:
         ax.set_xticks(mid_points)
         ax.set_yticks(range(0, max(frequencies)+1))
 
-    def show_cumulative_frequency_table(self,ax,frequency_map,img_upper_c_limit):
+    def show_cumulative_frequency_table(self,ax,frequency_map,img_upper_c_limit,class_boundaries):
         table_data=[]
         imaginary_class_upper_limit = img_upper_c_limit(table=True)
         table_data.append(["",0,imaginary_class_upper_limit,0])
@@ -182,6 +178,11 @@ class Plots:
             lower,upper = interval
             c_f+=frequency
             table_data.append([f"{lower:.2f} - {upper:.2f}",frequency,f"{upper:.2f}",c_f])
+        i=1
+        for lower,upper in class_boundaries:
+            table_data[i][2]=upper
+            i+=1
+
 
         col_lables = ["Class","Freq" ,"Upper Boundary","C F"]
         #hide axis
@@ -259,8 +260,8 @@ class Plots:
                 # intersects the quartile frequency
                 x_value = np.interp(
                     y_value,
-                    cumulutive_frequency,
-                    upper_class_limits
+                    np.asarray(cumulutive_frequency, dtype=float),
+                    np.asarray(upper_class_limits, dtype=float)
                 )
                 # Horizontal line: Y-axis to ogive
                 ax.hlines(
