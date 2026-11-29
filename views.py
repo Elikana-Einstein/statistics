@@ -1,60 +1,92 @@
 import matplotlib.pyplot as plt
 import math
-from helper import get_tally
+from helper import get_tally,font
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.animation import FuncAnimation
-
-
 import numpy as np
+from stats import PositionErrorDistribution
 
-class Plots:
-    def __init__(self,data):
+class Plots(PositionErrorDistribution):
+    def __init__(self,data,anime):
         self.data = data
+        self.ani = anime
 
-    def show_data_table(self,ax: Axes,cols: int=8) ->None:
+    def show_data_table(self,ax: Axes,cols: int = 8,title: str = "Dataset A: Robotic Arm Positioning Error (mm)") -> None:
+
         if not self.data:
-            print("No data available to display.")
+            ax.clear()
+            ax.axis("off")
+            ax.text(
+                0.5, 0.5,
+                "No data available",
+                ha="center",
+                va="center",
+                fontsize=12,
+                color="#64748B",
+            )
             return
-        # 1. Reshape 1D self.data into a 2D grid with  columns
-        rows = math.ceil(len(self.data) / cols)
+
+        if cols < 1:
+            raise ValueError("cols must be greater than zero.")
+
+        ax.clear()
+        ax.axis("off")
+
+        data = np.asarray(self.data).ravel()
+
+        rows = math.ceil(len(data) / cols)
+
         table_data = []
+
         for r in range(rows):
-            row_slice = [f"{val:.2f}" for val in self.data[r * cols : (r + 1) * cols]]
-            # Pad the final row with empty strings so every row has `cols` cells
-            row_slice.extend([""] * (cols - len(row_slice)))
-            table_data.append(row_slice)
+            row = [
+                f"{val:.2f}"
+                for val in data[r * cols:(r + 1) * cols]
+            ]
 
-        
-        ax.axis("off")  # Hide standard x/y plot axes
+            row.extend([""] * (cols - len(row)))
+            table_data.append(row)
 
-        # 3. Render the Matplotlib table
         table = ax.table(
             cellText=table_data,
-            rowLabels=None,
-            colLabels=None,
             loc="center",
             cellLoc="center",
+            bbox=[0.02, 0.05, 0.96, 0.85],
         )
+
         table.auto_set_font_size(False)
         table.set_fontsize(10)
-        table.scale(1.0, 1.5)
-        for (row, col), cell in table.get_celld().items():
-            if col % 2 == 0:
-                cell.set_facecolor("#9096EB")
-                cell.set_edgecolor("#9096EB")
 
-            else:
-                cell.set_facecolor("#A3D6F0")
-            
-                cell.set_edgecolor("#A3D6F0")
+        colors = ["#9096EB", "#A3D6F0"]
+
+        for (row, col), cell in table.get_celld().items():
+
+            cell.set_facecolor(colors[col % 2])
+            cell.set_edgecolor("#FFFFFF")
+            cell.set_linewidth(1.2)
+
+            cell.set_text_props(
+                color="#1E293B",
+                fontsize=10,
+                fontweight="medium",
+            )
+
+            cell.set_height(0.85 / rows)
+            # Hide the value initially.
+            cell.get_text().set_alpha(0)
 
         ax.set_title(
-            f"{type(self).__name__} Data Table (n={len(self.data)})",
-            pad=16,
-            fontsize=12,
-            weight="bold",
+            title,
+            pad=18,
+            fontsize=13,
+            fontweight="bold",
+            color="#1E293B",
         )
+
+        animation = self.ani.table_animations(table,ax,rows,cols)
+        return animation
+
 
     def show_grouped_frequency_distribution(self,ax: Axes,fig,frequency_map: dict):
         #visualize the frequency distribution
@@ -108,7 +140,13 @@ class Plots:
                 cell.set_text_props(color="#264653")
 
             # Border thickness
-        cell.set_linewidth(1.2)
+            cell.set_linewidth(1.2)
+            if row == 0 or row == len(table_data):
+                cell.get_text().set_alpha(1)
+            else:
+                cell.get_text().set_alpha(0)
+
+
         #changing fontsize of middle cells
         for row in range(0,len(table_data)+1):
             for col in range(len(col_labels)):
@@ -124,11 +162,14 @@ class Plots:
                             
 
         ax.set_title(
-            f"{type(self).__name__} Data Table (n={len(self.data)})",
+            "grouped frequency distribution OF Dataset A",
             pad=16,
             fontsize=12,
             weight="bold",
         )
+        animation = self.ani.grouped_frequency_distribution_animation(table,ax,len(table_data),len(col_labels))
+        return animation
+
 
     def show_position_histogram(self,ax: Axes,class_boundaries: list) ->None:
         if not class_boundaries:
@@ -138,7 +179,7 @@ class Plots:
         ax.hist(self.data,bins=bins,color='#3B82F6',edgecolor="#1E293B", linewidth=1.2)
 
         ax.set_xticks(bins)
-        ax.set_xlabel("Absolute Position Error (mm)")
+        ax.set_xlabel("Class Boundaries (mm)")
         ax.set_ylabel("Frequency")
         ax.set_title("Absolute Position Errors Histogram",fontsize=15,fontweight="bold",color="#264653",pad=12)
         ax.grid(axis="y", linestyle="--", alpha=0.5)
@@ -221,8 +262,9 @@ class Plots:
                     cell.set_facecolor("#F7F9FA")
                 cell.set_edgecolor("#B7C9CC")
                 cell.set_text_props(color="#264653")
-        # Border thickness
-        cell.set_linewidth(1.2)
+            # Border thickness
+            cell.set_linewidth(1.2)
+            cell.get_text().set_alpha(0)
         ax.set_title(
             "Less-Than Cumulative Frequency Distribution\nPositioning Errors",
             fontsize=13,
@@ -230,6 +272,9 @@ class Plots:
             color="#264653",
             pad=5
         )
+        animation = self.ani.cumulative_frequency_table_animation(table,ax,len(table_data),len(col_lables))
+        return animation
+        
 
     def show_ogive(self,ax,ogive_data,quartiles_data):
         ax.axis("on")
@@ -312,233 +357,43 @@ class Plots:
             pad=5
         )
         ax.set_xticks(upper_class_limits)
-        ax.set_xlabel('Positioning Error (units)', fontsize=12)
+        ax.set_xlabel('Upper class boundaries (mm)', fontsize=12)
         ax.set_ylabel('Cumulative Frequency', fontsize=12)
         
-        
-
-    def show_welcome_animation(
-        self,
-        ax: Axes,
-        fig: Figure,
-        name: str = "Albert Einstein",
-        subtitle: str = "Positioning Error Statistical Analysis",
-        seed: int | None = None,
-    ) -> FuncAnimation:
-
-        if not name:
-            raise ValueError("Name cannot be empty.")
-
-        rng = np.random.default_rng(seed)
-
-        # ---- Canvas setup ----
+    def show_welcome_view(self,ax,fig,data: tuple,name: str = "Albert Einstein",subtitle: str = 'Welcome back',seed: int | None = None):
+        # Canvas setup 
         ax.clear()
         ax.set_axis_off()
         ax.set_xlim(0, 1)
         ax.set_ylim(0, 1)
 
+
         fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
 
-        ax_width = ax.bbox.width
+        ax_width = self.calculate_ax_width(ax)
 
         if ax_width <= 0:
             raise ValueError("Axes width must be greater than zero.")
+        
+        
+        
+        delays,letters,starts,spins = data(name,ax,renderer,font)
+        
 
-        font = {
-            "fontsize": 28,
-            "fontweight": "bold",
-            "color": "#1E293B",
-            "family": "sans-serif",
-        }
+        # Accent line
+        (line,) = ax.plot([],[],color="#3B82F6",linewidth=2.5,solid_capstyle="round",)
 
-        base_y = 0.56
+        #Subtitle 
+        sub_text = ax.text(0.5,0.38,subtitle,ha="center",va="center",fontsize=11,color="#64748B",alpha=0,)
 
-        # ---- Measure character widths ----
-        def measure_width(text):
-            artist = ax.text(0, 0, text, **font)
-            width = artist.get_window_extent(renderer).width / ax_width
-            artist.remove()
-            return width
+        animation = self.ani.welcome_animation(fig,delays,letters,line,sub_text,starts,spins)
+        return animation
 
-        # Measure each character, including spaces.
-        widths = np.array([
-            measure_width(ch) for ch in name
-        ])
 
-        total_width = float(widths.sum())
 
-        # Center the entire name.
-        cursor = 0.5 - total_width / 2
+        
+        
 
-        targets = []
 
-        for width in widths:
-            targets.append(cursor + width / 2)
-            cursor += width
 
-        # ---- Create animated letters ----
-        letters = []
-        starts = []
-        delays = []
-        spins = []
-
-        for i, ch in enumerate(name):
-
-            if ch == " ":
-                continue
-
-            side = int(rng.integers(4))
-            r = rng.uniform(0.08, 0.92)
-
-            positions = [
-                (0.02, r),
-                (0.98, r),
-                (r, 0.97),
-                (r, 0.03),
-            ]
-
-            sx, sy = positions[side]
-
-            artist = ax.text(
-                sx,
-                sy,
-                ch,
-                ha="center",
-                va="center",
-                alpha=0,
-                rotation=0,
-                **font,
-            )
-
-            letters.append((artist, targets[i]))
-            starts.append((sx, sy))
-
-            delays.append(int(rng.integers(0, 20)))
-
-            # Controlled rotation for a cleaner appearance.
-            spins.append(rng.uniform(-90, 90))
-
-        # ---- Accent line ----
-        (line,) = ax.plot(
-            [],
-            [],
-            color="#3B82F6",
-            linewidth=2.5,
-            solid_capstyle="round",
-        )
-
-        # ---- Subtitle ----
-        sub_text = ax.text(
-            0.5,
-            0.38,
-            subtitle,
-            ha="center",
-            va="center",
-            fontsize=11,
-            color="#64748B",
-            alpha=0,
-        )
-
-        # ---- Animation timing ----
-        fly_frames = 75
-        line_frames = 25
-        fade_frames = 25
-        bounce_height = 0.035
-        bounce_duration = 12
-
-        t_line = max(delays) + fly_frames
-
-        total_frames = (
-            t_line + line_frames + fade_frames
-        )
-
-        # ---- Smooth easing ----
-        def ease(t):
-            return t * t * (3 - 2 * t)
-
-        artists = (
-            [artist for artist, _ in letters]
-            + [line, sub_text]
-        )
-
-        # ---- Initialization ----
-        def init():
-
-            for artist, _ in letters:
-                artist.set_alpha(0)
-
-            line.set_data([], [])
-            sub_text.set_alpha(0)
-
-            return artists
-
-        # ---- Animation update ----
-        def update(frame):
-
-            # Animate letters.
-            for (
-                (artist, target_x),
-                (sx, sy),
-                delay,
-                spin,
-            ) in zip(letters, starts, delays, spins):
-
-                progress = np.clip(
-                    (frame - delay) / fly_frames,
-                    0,
-                    1,
-                )
-
-                eased = ease(progress)
-
-                x = sx + (target_x - sx) * eased
-                y = sy + (base_y - sy) * eased
-
-                artist.set_position((x, y))
-
-                artist.set_rotation(
-                    spin * (1 - eased)
-                )
-
-                # Smooth fade-in.
-                artist.set_alpha(
-                    float(np.clip(progress * 4, 0, 1))
-                )
-
-            # Grow accent line.
-            line_progress = np.clip(
-                (frame - t_line) / line_frames,
-                0,
-                1,
-            )
-
-            half_width = 0.28 * ease(line_progress)
-
-            line.set_data(
-                [0.5 - half_width, 0.5 + half_width],
-                [0.46, 0.46],
-            )
-
-            # Fade in subtitle.
-            fade_progress = np.clip(
-                (frame - t_line - line_frames) / fade_frames,
-                0,
-                1,
-            )
-
-            sub_text.set_alpha(float(fade_progress))
-
-            return artists
-
-        # ---- Return animation ----
-        return FuncAnimation(
-            fig,
-            update,
-            frames=total_frames,
-            init_func=init,
-            interval=30,
-            repeat=False,
-            blit=False,
-            cache_frame_data=False,
-        )

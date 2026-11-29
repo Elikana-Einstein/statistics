@@ -5,20 +5,23 @@ from matplotlib.animation import FuncAnimation
 from views import Plots
 from helper import data
 from stats import PositionErrorDistribution
+from animations import Animations
 
 class Position_errors:
-    def __init__(self,data,plots,stats):
+    def __init__(self,data,plots,stats,anime):
         self.data = data
         self.stats = stats(self.data)
-        self.display = plots(self.data)
+        self.anim = anime()
+        self.display = plots(self.data,self.anim)
+
 
     def draw(self):
-        state = {"index": 0}
+        state = {"index": 0,"anim":None}
         fig,ax = plt.subplots(figsize=(7,4.2),dpi=150)
 
         views = [
-            #lambda: self.display.show_welcome_animation(ax, fig, name="Albert Einstein"),
-            #lambda: self.display.show_data_table(ax=ax),
+            lambda: self.display.show_welcome_view(ax, fig,data=self.stats.create_animated_name, name="Albert Einstein"),
+            lambda: self.display.show_data_table(ax=ax),
             lambda: self.display.show_grouped_frequency_distribution(ax,fig, self.stats.frequency_map),
             lambda: self.display.show_position_histogram(ax, self.stats.boundaries),
             lambda: self.display.show_frequency_polygon(ax, self.stats.freq_poly),
@@ -29,12 +32,15 @@ class Position_errors:
         num_views = len(views)
 
         def display():
-            
+            # 1. Stop and release any previous animation(s) before clearing the axes
+            self.anim._stop_animations(state.get("anim"))
+            state["anim"] = None
 
             ax.clear()
+            
             result = views[state["index"]]()
             # If the view returned a FuncAnimation, keep a reference so it doesn't get garbage-collected
-            if isinstance(result, FuncAnimation):
+            if isinstance(result, (FuncAnimation,list,tuple)):
                 state["anim"] = result
             fig.canvas.draw_idle()
 
@@ -64,6 +70,6 @@ class Position_errors:
         
                
 
-Robot = Position_errors(data,Plots,PositionErrorDistribution)
+Robot = Position_errors(data,Plots,PositionErrorDistribution,Animations)
 Robot.draw()
 

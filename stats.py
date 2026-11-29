@@ -1,6 +1,7 @@
 import math
 from helper import data
 from decimal import Decimal
+import numpy as np
 
 class PositionErrorDistribution:
     """Grouped frequency distribution of data."""
@@ -78,13 +79,67 @@ class PositionErrorDistribution:
         while 2**k <= n:
             k += 1
         return k
+    
     def calculate_i(self):
         # Step 4: width i (round UP to nearest u)
         raw = self.range / self.number_bins
         i = (raw / self.u).to_integral_value(rounding='ROUND_CEILING') * self.u
         return i
 
+    def calculate_ax_width(self,ax):
+        return ax.bbox.width
+    
+    # Measure character widths 
+    def measure_width(self,text,ax,renderer,font,ax_width):
+        artist = ax.text(0, 0, text, **font)
+        width = artist.get_window_extent(renderer).width / ax_width
+        artist.remove()
+        return width
 
+    def create_animated_name(self,name,ax,renderer,font,seed: int=None):
+        #Create animated letters 
+        # Measure each character, including spaces.
+        ax_width=self.calculate_ax_width(ax)
+        widths = np.array([
+            self.measure_width(ch,ax,renderer,font,ax_width) for ch in name
+        ])
+        total_width = float(widths.sum())
+        # Center the entire name.
+        cursor = 0.5 - total_width / 2
+        targets = []
+        for width in widths:
+            targets.append(cursor + width / 2)
+            cursor += width
+        rng = np.random.default_rng(seed)
+
+        letters = []
+        starts = []
+        delays = []
+        spins = []
+        
+        for i, ch in enumerate(name):
+            if ch == " ":
+                continue
+
+            side = int(rng.integers(4))
+            r = rng.uniform(0.08, 0.92)
+
+            positions = [
+                (0.02, r),
+                (0.98, r),
+                (r, 0.97),
+                (r, 0.03),
+            ]
+            sx, sy = positions[side]
+            artist = ax.text(sx,sy,ch,ha="center",va="center",alpha=0,rotation=0,**font,)
+            letters.append((artist, targets[i]))
+            starts.append((sx, sy))
+            delays.append(int(rng.integers(0, 20)))
+            # Controlled rotation for a cleaner appearance.
+            spins.append(rng.uniform(-90, 90))
+
+        return delays,letters,starts,spins
+    
     def __str__(self) -> str:
         if not self.frequency_map:
             return f"{type(self).__name__} (empty — call generate_frequency_map() first)"

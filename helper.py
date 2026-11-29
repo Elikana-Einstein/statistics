@@ -20,5 +20,27 @@ def get_tally(frequency):
 
     return tally.strip()
 
+def get_cell_order(row,col,mode: bool=True)->list:
+    order=[]
+    if mode:
+        for c in range(col):
+            if c %2 == 0:
+                row_order = range(row)
 
 
+            else:
+                 row_order = range(row-1,-1,-1)
+            for r in row_order:
+                order.append((r,c))
+    else:
+        pass
+
+    return order
+
+
+font = {
+    "fontsize": 28,
+    "fontweight": "bold",
+    "color": "#1E293B",
+    "family": "sans-serif",
+    }
