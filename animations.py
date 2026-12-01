@@ -38,6 +38,12 @@ class Animations:
                 row,col = cell_order[i]
                 table[(row,col)].get_text().set_alpha(1)
 
+            if cell_index > 38:
+                row,col = cell_order[-1]
+                table[(row,col)].get_text().set_alpha(1)
+
+                
+
             #reveal the current cell
             if cell_index < len(cell_order):
                 row,col = cell_order[cell_index]
@@ -45,7 +51,7 @@ class Animations:
                 table[(row,col)].get_text().set_alpha(progress)
             return artists
         #create animation
-        total_frames = len(cell_order)*frames_per_cell
+        total_frames = (len(cell_order)+1)*frames_per_cell 
         animation = FuncAnimation(
             ax.figure,
             update,
@@ -255,6 +261,133 @@ class Animations:
         )
 
 
+    def histogram_animation(self,bins,fig,data,ax):
 
+        def update(frame):
+
+            n, beans, patches = ax.hist(data[:frame],bins=bins,color='#3B82F6',edgecolor="#1E293B", linewidth=1.2)
+            ax.set_yticks(range(0,14))
+            i=0
+            for x in n:
+                if x>0:
+                    i+=1
+            patches[max(0,i-1)].set_facecolor('red')
+            if frame > len(data):
+                patches[-1].set_facecolor('#3B82F6')
+
+        total_frames = len(data)+2
+        animation = FuncAnimation(
+            fig,
+            update,
+            frames=total_frames,
+            interval=200,
+            repeat=False
+
+        )
+        return animation
         
+
+    def polygon_animation(self,ax,fig,mid_points,frequencies,x_ticks):
+
+
+        def  calculate_modalclass(mid_points=mid_points,frequencies=frequencies):
+            max_freq = max(frequencies)
+            modal_index = frequencies.index(max_freq)
+            modal_class_midpoint = mid_points[modal_index]
+            x,y = modal_class_midpoint,max_freq
+            x1,y1,x2,y2 = x-(mid_points[1]-mid_points[0])/2,y+0.5,x+(mid_points[1]-mid_points[0])/2,y+0.5
+            x3,y3,x4,y4= x-(mid_points[1]-mid_points[0])/2,0,x+(mid_points[1]-mid_points[0])/2,0
+            return (x1,y1,x2,y2),(x3,y3,x4,y4)
+
+        def calculate_line_segments(x1, y1, x2, y2):
+
+            segmentsx = []
+            segmentsy = []
+
+            gap = 0.4
+            dash_length = 0.8
+
+            if y1 == y2:
+                length = abs(x2 - x1)
+                num_segments = max(1, int(length / (dash_length + gap)))
+
+                for i in range(num_segments):
+                
+                    x_start = x1 + (x2 - x1) * i / num_segments
+                    x_end = x1 + (x2 - x1) * (i + 1) / num_segments
+
+                    # Leave a gap at the end
+                    x_end -= (1 if x2 > x1 else -1) * gap
+
+                    segmentsx.extend([x_start, x_end,None])
+                    segmentsy.extend([y1, y1,None])
+
+            else:
+                length = abs(y2 - y1)
+                num_segments = max(1, int(length / (dash_length + gap)))
+
+                for i in range(num_segments):
+                
+                    y_start = y1 + (y2 - y1) * i / num_segments
+                    y_end = y1 + (y2 - y1) * (i + 1) / num_segments
+
+                    # Leave a gap at the end
+                    y_end -= (1 if y2 > y1 else -1) * gap
+
+                    segmentsx.extend([x1, x1,None])
+                    segmentsy.extend([y_start, y_end,None])
+
+            return segmentsx, segmentsy
+
+
+        def draw():
+            subline1 = []
+            subline2 = []
+            x1,y1,x2,y2 = calculate_modalclass()[0]
+            x3,y3,x4,y4 = calculate_modalclass()[1]
+            segmentsx1,segmentsy1 = calculate_line_segments(x1,y1,x3,y3)
+            segmentsx2,segmentsy2 = calculate_line_segments(x2,y2,x4,y4)
+
+            for i in range(len(segmentsx1)-1):
+                line1, = ax.plot([segmentsx1[i],segmentsx1[i+1]],[segmentsy1[i],segmentsy1[i+1]],color='green',linewidth=1.5)
+                line2, = ax.plot([segmentsx2[i],segmentsx2[i+1]],[segmentsy2[i],segmentsy2[i+1]],color='green',linewidth=1.5)
+                subline2.append(line2)
+                subline1.append(line1)
+            return subline1,subline2
+
+            #ax.plot(segmentsx1, segmentsy1, color='green', linewidth=1.5)
+            #ax.plot(segmentsx2, segmentsy2, color='green', linewidth=1.5)
+
+    
+        
+
+        def update(frame):
+            
+            if frame <= len(mid_points):
+                ax.scatter(mid_points[:frame], frequencies[:frame], color='red', s=50)
+                ax.set_ylim(bottom=-0.5,top=0.5+max(frequencies))
+            elif frame <= len(mid_points)*2:
+                ax.plot(mid_points[:frame-len(mid_points)], frequencies[:frame-len(mid_points)], color="#264653", marker="o", markerfacecolor="#E76F51", markeredgecolor="#264653", linewidth=2.5, markersize=8)
+
+            else:
+                l1,l2=draw()
+
+                l1[0].set_alpha(0)
+                l2[0].set_alpha(0)
+                l1[3].set_color('red')
+
+            ax.set_yticks(range(0, max(frequencies)+1))
+            ax.set_xticks(x_ticks)
+
+        total_frames = (len(mid_points) * 2) + 10
+
+        animation = FuncAnimation(
+            fig,
+            update,
+            frames=total_frames + 1,
+            interval=200,
+            repeat=False,
+            blit=False
+        )
+        return animation
 

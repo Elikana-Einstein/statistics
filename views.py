@@ -171,44 +171,46 @@ class Plots(PositionErrorDistribution):
         return animation
 
 
-    def show_position_histogram(self,ax: Axes,class_boundaries: list) ->None:
+    def show_position_histogram(self,ax: Axes,class_boundaries: list,fig: Figure) ->None:
         if not class_boundaries:
             ax.text(0.5, 0.5, "No boundaries data available", ha="center", va="center")
             return
         bins  = [float(b[0]) for b in class_boundaries] + [float(class_boundaries[-1][1])]
-        ax.hist(self.data,bins=bins,color='#3B82F6',edgecolor="#1E293B", linewidth=1.2)
-
+        
         ax.set_xticks(bins)
+        ax.set_yticks(range(0,14))
+
         ax.set_xlabel("Class Boundaries (mm)")
         ax.set_ylabel("Frequency")
         ax.set_title("Absolute Position Errors Histogram",fontsize=15,fontweight="bold",color="#264653",pad=12)
         ax.grid(axis="y", linestyle="--", alpha=0.5)
+        animation = self.ani.histogram_animation(bins,fig,self.data,ax)
+        return animation
 
-    def show_frequency_polygon(self,ax,freq_poly):
+
+    def show_frequency_polygon(self,ax,freq_poly,fig):
         mid_points,frequencies = freq_poly()
         
         
-        ax.plot(
-            mid_points,
-            frequencies,
-            color="#264653",
-            marker="o",
-            markerfacecolor="#E76F51",
-            markeredgecolor="#264653",
-            linewidth=2.5,
-            markersize=8
-        )
+        
         ax.set_title(
             "Frequency Polygon of Robot Positioning Errors",
             fontsize=14,
             fontweight="bold",
             pad=15
         )
+        x_ticks =[mid_points[0]- (mid_points[1] - mid_points[0])]+ mid_points + [mid_points[-1] + (mid_points[1] - mid_points[0])]
+
+        animation = self.ani.polygon_animation(ax,fig,mid_points,frequencies,x_ticks)
         
         ax.set_xlabel("Class Midpoints (mm)", fontsize=11)
         ax.set_ylabel("Frequency", fontsize=11)
-        ax.set_xticks(mid_points)
+        ax.set_ylim(bottom=-0.5,top=0.5+max(frequencies))
+
+        ax.set_xticks(x_ticks)
         ax.set_yticks(range(0, max(frequencies)+1))
+
+        return animation
 
     def show_cumulative_frequency_table(self,ax,frequency_map,img_upper_c_limit,class_boundaries):
         table_data=[]

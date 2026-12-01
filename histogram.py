@@ -20,13 +20,13 @@ class Position_errors:
         fig,ax = plt.subplots(figsize=(7,4.2),dpi=150)
 
         views = [
-            lambda: self.display.show_welcome_view(ax, fig,data=self.stats.create_animated_name, name="Albert Einstein"),
-            lambda: self.display.show_data_table(ax=ax),
-            lambda: self.display.show_grouped_frequency_distribution(ax,fig, self.stats.frequency_map),
-            lambda: self.display.show_position_histogram(ax, self.stats.boundaries),
-            lambda: self.display.show_frequency_polygon(ax, self.stats.freq_poly),
-            lambda: self.display.show_cumulative_frequency_table(ax,self.stats.frequency_map, self.stats.less_than_cumulative_frequency_curve_data,self.stats.boundaries),
-            lambda: self.display.show_ogive(ax, self.stats.less_than_cumulative_frequency_curve_data,self.stats.quartiles),
+            #lambda: self.display.show_welcome_view(ax, fig,data=self.stats.create_animated_name, name="Albert Einstein"),
+            #lambda: self.display.show_data_table(ax=ax),
+            #lambda: self.display.show_grouped_frequency_distribution(ax,fig, self.stats.frequency_map),
+            #lambda: self.display.show_position_histogram(ax, self.stats.boundaries,fig),
+            lambda: self.display.show_frequency_polygon(ax, self.stats.freq_poly,fig),
+            #lambda: self.display.show_cumulative_frequency_table(ax,self.stats.frequency_map, self.stats.less_than_cumulative_frequency_curve_data,self.stats.boundaries),
+            #lambda: self.display.show_ogive(ax, self.stats.less_than_cumulative_frequency_curve_data,self.stats.quartiles),
 
         ]
         num_views = len(views)
@@ -65,10 +65,6 @@ class Position_errors:
         plt.show()
        
 
-
-
-        
-               
 
 Robot = Position_errors(data,Plots,PositionErrorDistribution,Animations)
 Robot.draw()
